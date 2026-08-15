@@ -106,6 +106,8 @@ namespace TraumaCore
         private bool _traumaDeathVoicePending;
         private bool _heartDamageContext;
         private bool _headDeathVoicePending;
+        private SpinalInjuryAssessment _cervicalInjury;
+        private SpinalInjuryAssessment _thoracicInjury;
         private readonly List<DebugImpact> _impacts = new List<DebugImpact>(12);
         private readonly List<DebugBloodSource> _bloodSources = new List<DebugBloodSource>(16);
         private readonly List<DebugBloodParticle> _bloodParticles = new List<DebugBloodParticle>(192);
@@ -134,6 +136,26 @@ namespace TraumaCore
         internal bool HeartDeathVoicePending
         { get { return _traumaDeathVoicePending && _heartDamageContext; } }
         internal bool HeadDeathVoicePending { get { return _headDeathVoicePending; } }
+        internal float SpinalMotorMultiplier
+        {
+            get
+            {
+                float cervical = _cervicalInjury.IsInjury
+                    ? _cervicalInjury.MotorMultiplier : 1f;
+                float thoracic = _thoracicInjury.IsInjury
+                    ? _thoracicInjury.MotorMultiplier : 1f;
+                return Mathf.Min(cervical, thoracic);
+            }
+        }
+        internal float RespiratoryImpairment
+        {
+            get
+            {
+                return Mathf.Max(
+                    _cervicalInjury.RespiratoryImpairment,
+                    _thoracicInjury.RespiratoryImpairment);
+            }
+        }
 
         internal void SetHeadDeathVoicePending(bool pending)
         { _headDeathVoicePending = pending; }
@@ -217,6 +239,48 @@ namespace TraumaCore
                     "[Trauma] Heart wound #{0}: interval={1:0.0}ms, added={2:0.00} HP/s, total={3:0.00} HP/s",
                     _heartWounds.Count, _heartWounds.LastInterval * 1000f,
                     _heartWounds.LastSeverity, _heartWounds.Effective));
+        }
+
+        internal void AddSpinalInjury(SpinalInjuryAssessment assessment)
+        {
+            if (!assessment.IsInjury)
+                return;
+
+            if (assessment.Region == SpinalInjuryRegion.Cervical)
+            {
+                if (!ShouldReplaceSpinalInjury(_cervicalInjury, assessment))
+                    return;
+                _cervicalInjury = assessment;
+            }
+            else
+            {
+                if (!ShouldReplaceSpinalInjury(_thoracicInjury, assessment))
+                    return;
+                _thoracicInjury = assessment;
+            }
+
+            if (OrganSystem.DebugLogging.Value)
+            {
+                Plugin.Log.LogInfo(string.Format(
+                    "[SpineHit] {0} {1} | level={2:0.00} radial={3:0.00} " +
+                    "score={4:0.0} motor={5:0.00} respiratory={6:0.00}",
+                    assessment.Region,
+                    assessment.Severity,
+                    assessment.Level,
+                    assessment.RadialFraction,
+                    assessment.TraumaScore,
+                    assessment.MotorMultiplier,
+                    assessment.RespiratoryImpairment));
+            }
+        }
+
+        private static bool ShouldReplaceSpinalInjury(
+            SpinalInjuryAssessment current,
+            SpinalInjuryAssessment candidate)
+        {
+            return !current.IsInjury || candidate.Severity > current.Severity ||
+                candidate.Severity == current.Severity &&
+                candidate.TraumaScore > current.TraumaScore;
         }
 
         internal void AddFaceWound(float originalBulletDamage)
@@ -390,12 +454,26 @@ namespace TraumaCore
                 ClearLinkedTreatableBleeds();
             _bloodLossBlockerWasActive = bloodLossBlockerActive;
             if (!_chestWounds.Active && !_heartWounds.Active && !_faceWounds.Active &&
-                _bodyWounds.Count == 0) return;
+                _bodyWounds.Count == 0 && RespiratoryImpairment <= 0f) return;
             _traumaAccumulator += Time.deltaTime;
             if (_traumaAccumulator < TraumaStep) return;
             float deltaTime = _traumaAccumulator;
             _traumaAccumulator = 0f;
             UpdateNativeBleedStrength();
+
+            float respiratoryDps =
+                SpinalInjuryCalculator.ResolveRespiratoryDamagePerSecond(
+                    RespiratoryImpairment);
+            if (respiratoryDps > 0f)
+            {
+                float respiratoryDamage = respiratoryDps * deltaTime;
+                ApplyTraumaDamage(EBodyPart.Head, respiratoryDamage * 0.55f,
+                    DamageHelper.ExhaustionDamage);
+                if (!IsHealthAlive()) return;
+                ApplyTraumaDamage(EBodyPart.Chest, respiratoryDamage * 0.45f,
+                    DamageHelper.ExhaustionDamage);
+                if (!IsHealthAlive()) return;
+            }
 
             float treatableMultiplier = GetTreatableBleedMultiplier();
             float damagePerSecond = _chestWounds.Effective * ChestDecayStrength * treatableMultiplier;
@@ -949,6 +1027,8 @@ namespace TraumaCore
             _bloodSources.Clear();
             _bloodParticles.Clear();
             _bloodVisualHitCounts.Clear();
+            _cervicalInjury = default;
+            _thoracicInjury = default;
             Unsubscribe();
         }
     }

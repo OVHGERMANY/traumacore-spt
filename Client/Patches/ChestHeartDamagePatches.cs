@@ -14,9 +14,11 @@ namespace TraumaCore.Patches
         {
             public bool Processed, CorpseShot, Heart, Brain, UpperSpine, ThoracicSpine, Bone, LocalShot;
             public EBodyPart BodyPart;
-            public float Distance, OriginalDamage, EffectiveDamage, FinalDamage, Multiplier, TargetMultiplier;
+            public float Distance, OriginalDamage, EffectiveDamage, FinalDamage, Multiplier,
+                TargetMultiplier, PenetrationPower, SpinalLevel, SpinalRadialFraction;
             public Vector3 HitPoint, HitNormal, Direction, OrganIntersection, BoneIntersection;
             public Transform HitTransform;
+            public SpinalInjuryAssessment SpinalInjury;
         }
 
         private static void Prefix(Player __instance, ref DamageInfo damageInfo,
@@ -36,6 +38,7 @@ namespace TraumaCore.Patches
                 __state.Processed = true;
                 __state.BodyPart = bodyPartType;
                 __state.OriginalDamage = damageInfo.Damage;
+                __state.PenetrationPower = damageInfo.PenetrationPower;
                 __state.TargetMultiplier = rules.DamageMultiplier;
                 __state.EffectiveDamage = __state.OriginalDamage * __state.TargetMultiplier;
                 __state.LocalShot = damageInfo.HaveOwner && damageInfo.Player.iPlayer.IsYourPlayer;
@@ -66,30 +69,55 @@ namespace TraumaCore.Patches
                     __state.Distance = lowerDistance;
                 }
                 __state.Heart = bodyPartType == EBodyPart.Chest && organHit;
-                __state.Brain = bodyPartType == EBodyPart.Head && organHit;
+                bool brainIntersection = bodyPartType == EBodyPart.Head && organHit;
                 Vector3 spineIntersection = damageInfo.HitPoint;
                 __state.UpperSpine = rules.CervicalSpineEnabled &&
                     (bodyPartType == EBodyPart.Head ||
                     bodyPartType == EBodyPart.Chest) &&
                     OrganSystem.IntersectsUpperSpine(__instance, damageInfo.HitPoint,
-                        damageInfo.Direction, out spineIntersection);
-                if (__state.UpperSpine)
+                        damageInfo.Direction, out spineIntersection,
+                        out __state.SpinalLevel, out __state.SpinalRadialFraction);
+                __state.Brain = NeurologicalInjuryPolicy.RequiresImmediateBrainDeath(
+                    brainIntersection,
+                    __state.UpperSpine);
+                if (__state.UpperSpine && !__state.Brain && !__state.Heart)
                 {
-                    __state.Brain = true;
                     __state.OrganIntersection = spineIntersection;
                     __state.Distance = Vector3.Distance(damageInfo.HitPoint, spineIntersection);
                 }
                 Vector3 thoracicIntersection = damageInfo.HitPoint;
+                float thoracicLevel = 0f;
+                float thoracicRadialFraction = 1f;
                 __state.ThoracicSpine = rules.ThoracicSpineEnabled &&
                     (bodyPartType == EBodyPart.Chest ||
                     bodyPartType == EBodyPart.Stomach) &&
                     OrganSystem.IntersectsThoracicSpine(__instance, damageInfo.HitPoint,
-                        damageInfo.Direction, out thoracicIntersection);
-                if (__state.ThoracicSpine && !__state.Brain)
+                        damageInfo.Direction, out thoracicIntersection,
+                        out thoracicLevel, out thoracicRadialFraction);
+                if (__state.ThoracicSpine && !__state.UpperSpine)
                 {
-                    __state.OrganIntersection = thoracicIntersection;
-                    __state.Distance = Vector3.Distance(damageInfo.HitPoint, thoracicIntersection);
+                    __state.SpinalLevel = thoracicLevel;
+                    __state.SpinalRadialFraction = thoracicRadialFraction;
+                    if (!__state.Brain && !__state.Heart)
+                    {
+                        __state.OrganIntersection = thoracicIntersection;
+                        __state.Distance = Vector3.Distance(damageInfo.HitPoint, thoracicIntersection);
+                    }
                 }
+                if (__state.UpperSpine)
+                    __state.SpinalInjury = SpinalInjuryCalculator.Assess(
+                        SpinalInjuryRegion.Cervical,
+                        __state.SpinalLevel,
+                        __state.SpinalRadialFraction,
+                        __state.OriginalDamage,
+                        __state.PenetrationPower);
+                else if (__state.ThoracicSpine)
+                    __state.SpinalInjury = SpinalInjuryCalculator.Assess(
+                        SpinalInjuryRegion.Thoracic,
+                        __state.SpinalLevel,
+                        __state.SpinalRadialFraction,
+                        __state.OriginalDamage,
+                        __state.PenetrationPower);
                 __state.Bone = OrganSystem.IntersectsLimbBone(__instance, bodyPartType,
                     damageInfo.HitPoint, damageInfo.Direction, out __state.BoneIntersection);
 
@@ -147,7 +175,7 @@ namespace TraumaCore.Patches
                     return;
                 }
                 trauma.PaintNativeBloodAtHit(__state.HitPoint, __state.HitNormal);
-                ApplyFractures(__instance, __state);
+                ApplyFractures(__instance, trauma, __state);
                 if (__state.Brain)
                 {
                     trauma.AddFatalHeadBlood(__state.EffectiveDamage);
@@ -180,7 +208,7 @@ namespace TraumaCore.Patches
         private static bool IsStoppedByArmor(DamageInfo damageInfo)
         { return damageInfo.BlockedBy.HasValue || damageInfo.DeflectedBy.HasValue; }
 
-        private static void ApplyFractures(Player player, HitState state)
+        private static void ApplyFractures(Player player, TraumaController trauma, HitState state)
         {
             ActiveHealthController health = player.ActiveHealthController;
             if (state.Bone && !HasFracture(player, state.BodyPart))
@@ -189,15 +217,22 @@ namespace TraumaCore.Patches
                 health.DoFracture(state.BodyPart);
                 LogDebug("[BoneHit] " + state.BodyPart + " bone intersected: fracture applied");
             }
-            EBodyPart spinalPart = state.BodyPart == EBodyPart.Stomach
-                ? EBodyPart.Stomach : EBodyPart.Chest;
-            if (!state.Brain && state.ThoracicSpine && !HasFracture(player, spinalPart))
+            EBodyPart spinalPart = state.UpperSpine
+                ? EBodyPart.Chest
+                : state.BodyPart == EBodyPart.Stomach ? EBodyPart.Stomach : EBodyPart.Chest;
+            if (!state.Brain && state.SpinalInjury.IsInjury)
+                trauma.AddSpinalInjury(state.SpinalInjury);
+            if (!state.Brain && (state.UpperSpine || state.ThoracicSpine) &&
+                !HasFracture(player, spinalPart))
             {
                 health.AddEffect<SpinalFractureHealthEffect>(
                     spinalPart, 0f, null, null, null);
-                LogDebug("[SpineHit] Spine intersected: " + spinalPart +
-                    " spinal fracture applied");
+                LogDebug("[SpineHit] " + state.SpinalInjury.Region + " " +
+                    state.SpinalInjury.Severity + " injury: " + spinalPart +
+                    " spinal effect applied");
             }
+            if (!state.Brain && state.SpinalInjury.IsInjury)
+                player.UpdateSpeedLimitByHealth();
         }
 
         private static void ApplyTreatableWound(TraumaController trauma, HitState state,
@@ -227,9 +262,9 @@ namespace TraumaCore.Patches
 
         private static string GetHitLabel(HitState state)
         {
-            if (state.UpperSpine) return "UPPER SPINE";
-            if (state.ThoracicSpine) return "THORACIC SPINE";
             if (state.Brain) return "BRAIN";
+            if (state.UpperSpine) return "CERVICAL SPINE " + state.SpinalInjury.Severity.ToString().ToUpperInvariant();
+            if (state.ThoracicSpine) return "THORACIC SPINE " + state.SpinalInjury.Severity.ToString().ToUpperInvariant();
             if (state.Heart) return "HEART";
             if (state.BodyPart == EBodyPart.Head) return "FACE/HEAD";
             return state.BodyPart.ToString().ToUpperInvariant();

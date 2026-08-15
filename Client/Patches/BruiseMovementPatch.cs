@@ -30,9 +30,14 @@ namespace TraumaCore.Patches
                 health.FindExistingEffect<ISpinalFracture>(EBodyPart.Stomach) != null;
             if (!spinalFracture) return;
 
-            if (health.FindExistingEffect<IPainKiller>() != null) return;
+            TraumaController trauma = __instance.GetComponent<TraumaController>();
+            float motorMultiplier = trauma != null
+                ? trauma.SpinalMotorMultiplier
+                : 0.2f;
             __instance.MovementContext.EnableSprint(false);
-            __instance.AddStateSpeedLimit(0.2f, Player.ESpeedLimit.HealthCondition);
+            __instance.AddStateSpeedLimit(
+                Mathf.Clamp(motorMultiplier, 0.03f, 1f),
+                Player.ESpeedLimit.HealthCondition);
         }
     }
 }

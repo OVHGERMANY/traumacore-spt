@@ -204,13 +204,26 @@ namespace TraumaCore
         internal static bool IntersectsUpperSpine(Player player, Vector3 hitPoint,
             Vector3 direction, out Vector3 intersection)
         {
+            return IntersectsUpperSpine(player, hitPoint, direction,
+                out intersection, out _, out _);
+        }
+
+        internal static bool IntersectsUpperSpine(Player player, Vector3 hitPoint,
+            Vector3 direction, out Vector3 intersection, out float level,
+            out float radialFraction)
+        {
             intersection = hitPoint;
+            level = 0f;
+            radialFraction = 1f;
             if (direction.sqrMagnitude < 0.0001f) return false;
             Vector3 brainBase, chestTop;
             if (!TryGetUpperSpineSegment(player, out brainBase, out chestTop)) return false;
             Vector3 shotEnd = hitPoint + direction.normalized * 0.55f;
-            return SegmentCapsuleHit(hitPoint, shotEnd, brainBase, chestTop,
-                UpperSpineRadius, out intersection);
+            bool hit = SegmentCapsuleHit(hitPoint, shotEnd, brainBase, chestTop,
+                UpperSpineRadius, out intersection, out float brainToChest,
+                out radialFraction);
+            level = 1f - brainToChest;
+            return hit;
         }
 
         internal static bool TryGetThoracicSpineSegment(Player player,
@@ -231,13 +244,26 @@ namespace TraumaCore
         internal static bool IntersectsThoracicSpine(Player player, Vector3 hitPoint,
             Vector3 direction, out Vector3 intersection)
         {
+            return IntersectsThoracicSpine(player, hitPoint, direction,
+                out intersection, out _, out _);
+        }
+
+        internal static bool IntersectsThoracicSpine(Player player, Vector3 hitPoint,
+            Vector3 direction, out Vector3 intersection, out float level,
+            out float radialFraction)
+        {
             intersection = hitPoint;
+            level = 0f;
+            radialFraction = 1f;
             if (direction.sqrMagnitude < 0.0001f) return false;
             Vector3 chestTop, stomachTop;
             if (!TryGetThoracicSpineSegment(player, out chestTop, out stomachTop)) return false;
             Vector3 shotEnd = hitPoint + direction.normalized * 0.55f;
-            return SegmentCapsuleHit(hitPoint, shotEnd, chestTop, stomachTop,
-                ThoracicSpineRadius, out intersection);
+            bool hit = SegmentCapsuleHit(hitPoint, shotEnd, chestTop, stomachTop,
+                ThoracicSpineRadius, out intersection, out float chestToStomach,
+                out radialFraction);
+            level = 1f - chestToStomach;
+            return hit;
         }
 
         internal static bool TryGetBoneSegments(Player player, EBodyPart bodyPart,
@@ -303,6 +329,14 @@ namespace TraumaCore
         private static bool SegmentCapsuleHit(Vector3 shotStart, Vector3 shotEnd,
             Vector3 boneStart, Vector3 boneEnd, float radius, out Vector3 shotClosest)
         {
+            return SegmentCapsuleHit(shotStart, shotEnd, boneStart, boneEnd, radius,
+                out shotClosest, out _, out _);
+        }
+
+        private static bool SegmentCapsuleHit(Vector3 shotStart, Vector3 shotEnd,
+            Vector3 boneStart, Vector3 boneEnd, float radius, out Vector3 shotClosest,
+            out float segmentFraction, out float radialFraction)
+        {
             Vector3 u = shotEnd - shotStart, v = boneEnd - boneStart, w = shotStart - boneStart;
             float a = Vector3.Dot(u, u), b = Vector3.Dot(u, v), c = Vector3.Dot(v, v);
             float d = Vector3.Dot(u, w), e = Vector3.Dot(v, w);
@@ -313,6 +347,10 @@ namespace TraumaCore
             Vector3 onShot = shotStart + u * s;
             Vector3 onBone = boneStart + v * t;
             shotClosest = onShot;
+            segmentFraction = t;
+            radialFraction = radius > 0.000001f
+                ? Mathf.Clamp01(Vector3.Distance(onShot, onBone) / radius)
+                : 1f;
             return (onShot - onBone).sqrMagnitude <= radius * radius;
         }
 
