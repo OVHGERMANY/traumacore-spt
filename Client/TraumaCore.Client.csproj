@@ -5,9 +5,9 @@
     <RootNamespace>TraumaCore</RootNamespace>
     <AssemblyName>TraumaCore</AssemblyName>
     <Authors>Hysocs</Authors>
-    <Version>1.2.1</Version>
-    <AssemblyVersion>1.2.1</AssemblyVersion>
-    <FileVersion>1.2.1</FileVersion>
+    <Version>1.2.2</Version>
+    <AssemblyVersion>1.2.2</AssemblyVersion>
+    <FileVersion>1.2.2</FileVersion>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <SptRoot Condition="'$(SptRoot)' == ''">C:\SPT\4.1.2</SptRoot>

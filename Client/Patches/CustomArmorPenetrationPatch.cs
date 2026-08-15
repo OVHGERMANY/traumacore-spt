@@ -234,8 +234,8 @@ namespace TraumaCore.Patches
                 }
             }
 
-            if (armor != null && armor.Item != null && armor.Item.Parent != null &&
-                armor.Item.Parent.GetOwner() is Player.PlayerInventoryController inventory)
+            if (armor != null && armor.Item != null &&
+                armor.Item.Owner is Player.PlayerInventoryController inventory)
                 return inventory.Player;
             return null;
         }

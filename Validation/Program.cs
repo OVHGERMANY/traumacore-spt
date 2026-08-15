@@ -11,7 +11,8 @@ var tests = new (string Name, Action Run)[]
     ("painkillers do not restore spinal motor function", PainkillersDoNotRestoreMotorFunction),
     ("respiratory failure applies a rate rather than a death schedule", RespiratoryFailureIsRateBased),
     ("severity is monotonic with centrality", SeverityIsMonotonic),
-    ("invalid inputs fail closed", InvalidInputsFailClosed)
+    ("invalid inputs fail closed", InvalidInputsFailClosed),
+    ("standalone armor uses the nullable owner accessor", StandaloneArmorUsesNullableOwner)
 };
 
 var failures = 0;
@@ -115,6 +116,23 @@ static void InvalidInputsFailClosed()
     var result = SpinalInjuryCalculator.Assess(
         SpinalInjuryRegion.Cervical, float.NaN, 0f, 50f, 30f);
     Require(!result.IsInjury, "non-finite input created an injury state");
+}
+
+static void StandaloneArmorUsesNullableOwner()
+{
+    const string resourceName = "TraumaCore.Validation.CustomArmorPenetrationPatch.cs";
+    using Stream stream = typeof(SpinalInjuryCalculator).Assembly
+        .GetManifestResourceStream(resourceName)
+        ?? throw new InvalidOperationException("embedded armor patch source is missing");
+    using var reader = new StreamReader(stream);
+    string source = reader.ReadToEnd();
+
+    Require(source.Contains(
+            "armor.Item.Owner is Player.PlayerInventoryController inventory",
+            StringComparison.Ordinal),
+        "armor wearer fallback does not use Item.Owner");
+    Require(!source.Contains("armor.Item.Parent", StringComparison.Ordinal),
+        "armor wearer fallback still reads the throwing Item.Parent property");
 }
 
 static void Require(bool condition, string message)

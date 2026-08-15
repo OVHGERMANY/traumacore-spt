@@ -9,5 +9,7 @@
 
   <ItemGroup>
     <Compile Include="..\Client\Core\SpinalInjuryModel.cs" Link="Production\SpinalInjuryModel.cs" />
+    <EmbeddedResource Include="..\Client\Patches\CustomArmorPenetrationPatch.cs"
+                      LogicalName="TraumaCore.Validation.CustomArmorPenetrationPatch.cs" />
   </ItemGroup>
 </Project>
