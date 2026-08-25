@@ -5,12 +5,20 @@
     <RootNamespace>TraumaCore</RootNamespace>
     <AssemblyName>TraumaCore</AssemblyName>
     <Authors>Hysocs</Authors>
-    <Version>1.2.0</Version>
-    <AssemblyVersion>1.2.0</AssemblyVersion>
-    <FileVersion>1.2.0</FileVersion>
+    <Version>1.2.2</Version>
+    <AssemblyVersion>1.2.2</AssemblyVersion>
+    <FileVersion>1.2.2</FileVersion>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <SptRoot Condition="'$(SptRoot)' == ''">C:\SPT\4.1.2</SptRoot>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=.</PathMap>
+    <SptRoot Condition="'$(SptRoot)' == '' and '$(SPT_ROOT)' != ''">$(SPT_ROOT)</SptRoot>
+    <DeployRoot Condition="'$(DeployRoot)' == ''">$(SptRoot)</DeployRoot>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 
   <ItemGroup>
@@ -43,18 +51,34 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <InstallDir>$(SptRoot)\BepInEx\plugins\Hysocs-TraumaCore</InstallDir>
     <LicenseFile>$(MSBuildProjectDirectory)\..\LICENSE</LicenseFile>
     <PackageRoot>$(MSBuildProjectDirectory)\..\dist\TraumaCore-$(Version)</PackageRoot>
     <PackageZip>$(MSBuildProjectDirectory)\..\dist\TraumaCore-$(Version).zip</PackageZip>
   </PropertyGroup>
 
-  <Target Name="DeployClient" AfterTargets="Build" Condition="'$(SkipDeploy)' != 'true'">
-    <MakeDir Directories="$(InstallDir)" />
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(InstallDir)" SkipUnchangedFiles="false" />
+  <Target Name="ValidateSptRoot" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(SptRoot)' == ''"
+           Text="Set SptRoot with -p:SptRoot=&lt;official SPT 4.1.2 path&gt; or define SPT_ROOT." />
+    <Error Condition="'$(SptRoot)' != '' and !Exists('$(SptRoot)\BepInEx\core\BepInEx.dll')"
+           Text="SptRoot does not contain BepInEx\core\BepInEx.dll: $(SptRoot)" />
+    <Error Condition="'$(SptRoot)' != '' and !Exists('$(SptRoot)\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll')"
+           Text="SptRoot does not contain EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll: $(SptRoot)" />
   </Target>
 
-  <Target Name="CreateReleasePackage" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(Configuration)' == 'Release' and '$(SkipPackage)' != 'true'">
+  <Target Name="Deploy" DependsOnTargets="Build">
+    <Error Condition="'$(DeployRoot)' == ''"
+           Text="Set DeployRoot or SptRoot before invoking the explicit Deploy target." />
+    <PropertyGroup>
+      <InstallDir>$(DeployRoot)\BepInEx\plugins\Hysocs-TraumaCore</InstallDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(InstallDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(InstallDir)" SkipUnchangedFiles="false" />
+    <Message Importance="high" Text="Deployed $(TargetFileName) to $(InstallDir)" />
+  </Target>
+
+  <Target Name="Package" DependsOnTargets="Build">
+    <Error Condition="'$(Configuration)' != 'Release'"
+           Text="The Package target requires Configuration=Release." />
     <RemoveDir Directories="$(PackageRoot)" />
     <Delete Files="$(PackageZip)" />
     <MakeDir Directories="$(PackageRoot)\BepInEx\plugins\Hysocs-TraumaCore" />

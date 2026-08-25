@@ -90,8 +90,8 @@ namespace TraumaCore
             PlayerHeartHitbox = BindHitbox(config, false, "Player Hitboxes", "Heart", false,
                 "Heart (Delayed Fatal)", "Enable heart wounds on players", 90);
             PlayerCervicalSpineHitbox = BindHitbox(config, false, "Player Hitboxes",
-                "CervicalSpine", false, "Cervical Spine (Fatal)",
-                "Enable fatal upper-spine hits on players", 80);
+                "CervicalSpine", false, "Cervical Spine",
+                "Enable severity-based cervical spinal injuries on players", 80);
             PlayerThoracicSpineHitbox = BindHitbox(config, false, "Player Hitboxes",
                 "ThoracicSpine", true, "Thoracic Spine (Fracture)",
                 "Enable chest-fracturing spine hits on players", 70);
@@ -101,8 +101,8 @@ namespace TraumaCore
             ScavHeartHitbox = BindHitbox(config, true, "Scav Hitboxes", "Heart", true,
                 "Heart (Delayed Fatal)", "Enable heart wounds on AI/scavs", 90);
             ScavCervicalSpineHitbox = BindHitbox(config, true, "Scav Hitboxes",
-                "CervicalSpine", true, "Cervical Spine (Fatal)",
-                "Enable fatal upper-spine hits on AI/scavs", 80);
+                "CervicalSpine", true, "Cervical Spine",
+                "Enable severity-based cervical spinal injuries on AI/scavs", 80);
             ScavThoracicSpineHitbox = BindHitbox(config, true, "Scav Hitboxes",
                 "ThoracicSpine", true, "Thoracic Spine (Fracture)",
                 "Enable chest-fracturing spine hits on AI/scavs", 70);
