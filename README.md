@@ -4,7 +4,7 @@ TraumaCore is an SPT damage and armor overhaul that adds anatomical hitboxes, lo
 
 Brain hits remain distinct from cervical and thoracic spinal injuries. Spinal motor and respiratory loss is severity-based, persists through painkiller use, and can cause death only through the resulting health damage rather than a scheduled-death flag.
 
-This development line targets the official SPT 4.1.2 client build. It is not built against a custom or ported EFT client.
+The stable `v1.2.2` release targets official SPT 4.1.3 with EFT 0.16.9.40743. It is not built against a custom or ported EFT client.
 
 ## Validate
 
@@ -16,7 +16,7 @@ dotnet run --project .\Validation\TraumaCore.Validation.csproj --configuration R
 
 ## Build
 
-Point the client project at an official SPT 4.1.2 installation with either `SptRoot` or the `SPT_ROOT` environment variable:
+Point the client project at an official SPT 4.1.3 installation with either `SptRoot` or the `SPT_ROOT` environment variable:
 
 ```powershell
 $env:SPT_ROOT = 'E:\Games\SPT'
@@ -30,7 +30,7 @@ dotnet build .\Client\TraumaCore.Client.csproj --configuration Release --target:
 dotnet build .\Client\TraumaCore.Client.csproj --configuration Release --target:Package --property:SptRoot='E:\Games\SPT'
 ```
 
-The release archive is written to `dist/`, which Git ignores.
+The release archive is written to `dist/TraumaCore-1.2.2-SPT-4.1.3.zip`, which Git ignores. Extract it into the root of an official SPT 4.1.3 installation while SPT and EFT are stopped.
 
 ## Bug reports
 

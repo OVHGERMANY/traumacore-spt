@@ -8,6 +8,7 @@
     <Version>1.2.2</Version>
     <AssemblyVersion>1.2.2</AssemblyVersion>
     <FileVersion>1.2.2</FileVersion>
+    <SptTargetVersion>4.1.3</SptTargetVersion>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <Deterministic>true</Deterministic>
@@ -52,13 +53,13 @@
 
   <PropertyGroup>
     <LicenseFile>$(MSBuildProjectDirectory)\..\LICENSE</LicenseFile>
-    <PackageRoot>$(MSBuildProjectDirectory)\..\dist\TraumaCore-$(Version)</PackageRoot>
-    <PackageZip>$(MSBuildProjectDirectory)\..\dist\TraumaCore-$(Version).zip</PackageZip>
+    <PackageRoot>$(MSBuildProjectDirectory)\..\dist\TraumaCore-$(Version)-SPT-$(SptTargetVersion)</PackageRoot>
+    <PackageZip>$(MSBuildProjectDirectory)\..\dist\TraumaCore-$(Version)-SPT-$(SptTargetVersion).zip</PackageZip>
   </PropertyGroup>
 
   <Target Name="ValidateSptRoot" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="'$(SptRoot)' == ''"
-           Text="Set SptRoot with -p:SptRoot=&lt;official SPT 4.1.2 path&gt; or define SPT_ROOT." />
+           Text="Set SptRoot with -p:SptRoot=&lt;official SPT $(SptTargetVersion) path&gt; or define SPT_ROOT." />
     <Error Condition="'$(SptRoot)' != '' and !Exists('$(SptRoot)\BepInEx\core\BepInEx.dll')"
            Text="SptRoot does not contain BepInEx\core\BepInEx.dll: $(SptRoot)" />
     <Error Condition="'$(SptRoot)' != '' and !Exists('$(SptRoot)\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll')"
